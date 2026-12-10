@@ -51,3 +51,18 @@
 - 社区讨论类来源与学术/官方证据分开存放，不混引
 
 完整路线、命令与各通道的已知限制见 [SKILL.md](./SKILL.md)。
+
+## 仓库内容与部署
+
+本仓库按「下载即可部署」组织，Agent 按 [INSTALL.md](./INSTALL.md) 逐层部署、逐层验收后，即可获得与本路线描述一致的检索能力：
+
+| 文件 | 作用 |
+|---|---|
+| `SKILL.md` | 路线本体：四层选路规则与核查纪律 |
+| `INSTALL.md` | 给部署 Agent 的安装与验收说明 |
+| `scripts/academic_search.py` | 第 1 层学术检索脚本（Semantic Scholar + Crossref，零依赖，开箱即用） |
+| `scripts/ytdlp_subs.py` | 第 3 层封装：YouTube 搜索 + 字幕转纯文本 |
+| `references/scrapling-notes.md` | 第 2 层 Scrapling 操作要点与参数坑 |
+| `references/debug-browser-setup.md` | 第 4 层基建搭建指南（专用档案浏览器 + CDP + 隧道 + 保活） |
+
+需要外部安装的组件只有三个，均为公开工具：Scrapling（pip）、yt-dlp（pip，务必用 PyPI 官方版本）、last30days（其上游仓库）。第 4 层是需要按指南搭一次的基建，其中目标站点的登录由使用者本人完成——这是设计边界，不是缺失：任何人的账号登录态都不可能、也不应该打包进一个可下载的仓库。
