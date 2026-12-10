@@ -1,70 +1,70 @@
-# 部署说明（给部署本 skill 的 Agent）
+# Deployment instructions (for the agent deploying this skill)
 
-目标：把本仓库部署成一套可用的分层检索能力。部署完成后，检索功能应达到 SKILL.md 描述的四层路线水平。按层部署、逐层验收；某层验收不过，先修该层，不要跳过验收宣称完成。
+Goal: deploy this repository into a working layered-retrieval capability. After deployment, retrieval should reach the level of the four-layer route described in SKILL.md. Deploy layer by layer and accept each layer; if a layer fails acceptance, fix that layer first — do not skip acceptance and declare completion.
 
-## 前置条件
+## Prerequisites
 
-- 一个能读 SKILL.md 的 Agent 运行环境（skill 机制），且该环境自带基础网页搜索能力（第 1 层铺面的一部分）。
-- Python 3.10+、pip、venv。
-- 第 4 层需要一台可常驻浏览器的机器（可以是同一台），且有人能到机器前手动登录目标站点。
+- An agent runtime that can read SKILL.md (a skill mechanism), with built-in basic web search capability (part of the layer 1 breadth layer).
+- Python 3.10+, pip, venv.
+- Layer 4 needs a machine where a browser can stay resident (it can be the same machine), and someone who can go to that machine and manually log in to the target sites.
 
-## 第 0 步 · 放好 skill 本体
+## Step 0 · Place the skill itself
 
-把本仓库（含 SKILL.md、scripts/、references/）整体放进你的 skill 目录，使其可被检索加载。后续所有相对路径都以本仓库根目录为基准。
+Put this repository (including SKILL.md, scripts/, references/) as a whole into your skill directory so it can be retrieved and loaded. All relative paths from here on are relative to this repository's root.
 
-## 第 1 层 · 铺面
+## Layer 1 · Breadth
 
-1. **网页搜索**：使用 Agent 环境自带的搜索工具；确认新闻/体育/天气/金融等垂直搜索可用（若环境提供）。
-2. **学术检索**：脚本已随仓库提供，零第三方依赖，无需安装：
+1. **Web search**: use the agent environment's built-in search tool; confirm that vertical search for news/sports/weather/finance etc. is available (if the environment provides it).
+2. **Academic search**: the script ships with the repository, has zero third-party dependencies, and needs no installation:
    ```bash
    python3 scripts/academic_search.py search "deception judgments" --limit 5
    python3 scripts/academic_search.py doi 10.1207/s15327957pspr1003_2
    ```
-   验收：关键词搜索能返回带 DOI 的结果列表。注意：无钥匙模式下 Semantic Scholar 可能返回 429，此时脚本会如实报告、由 Crossref 兜底——这是预期行为，不是部署失败。
-3. **last30days**（第三方 skill，查近 30 天社区讨论）：从其上游仓库安装（https://github.com/mvanhorn/last30days-skill ），按其说明部署。无钥匙模式可先行启用（典型可达 Reddit、Hacker News 与部分视频源）；需要 API 钥匙的源由使用者决定是否配置。验收：对任一话题能返回带时间范围的社区结果，或如实报告哪些源未启用。
+   Acceptance: keyword search returns a result list with DOIs. Note: in keyless mode Semantic Scholar may return 429, in which case the script reports it honestly and Crossref covers — that is expected behavior, not a deployment failure.
+3. **last30days** (a third-party skill for checking the last 30 days of community discussion): install it from its upstream repository (https://github.com/mvanhorn/last30days-skill ) and deploy it following its instructions. Keyless mode can be enabled first (typically reachable: Reddit, Hacker News, and some video sources); sources that need API keys are configured only if the user decides to. Acceptance: for some topic it returns community results with a time range, or honestly reports which sources are not enabled.
 
-## 第 2 层 · 核源（Scrapling）
+## Layer 2 · Source verification (Scrapling)
 
 ```bash
 python3 -m venv <tools-dir>/scrapling-venv
 <tools-dir>/scrapling-venv/bin/pip install scrapling
 ```
 
-验收：用 Fetcher 抓取一个公开页面（如 https://example.org ）并取到正文文本。使用要点与参数坑见 [references/scrapling-notes.md](references/scrapling-notes.md)，部署后把该文件作为本层的操作手册。浏览器引擎（StealthyFetcher）按需再装：`<venv>/bin/scrapling install`。
+Acceptance: use Fetcher to fetch a public page (e.g. https://example.org ) and get the body text. For operating notes and parameter pitfalls see [references/scrapling-notes.md](references/scrapling-notes.md); after deployment, treat that file as this layer's operating manual. Install the browser engine (StealthyFetcher) only as needed: `<venv>/bin/scrapling install`.
 
-## 第 3 层 · 平台内容（yt-dlp）
+## Layer 3 · Platform content (yt-dlp)
 
 ```bash
 python3 -m venv <tools-dir>/ytdlp-venv
 <tools-dir>/ytdlp-venv/bin/pip install yt-dlp
 ```
 
-注意：**从 PyPI 安装官方 yt-dlp**；不要安装任何同名的第三方「整合包」。
+Note: **install the official yt-dlp from PyPI**; do not install any third-party "all-in-one package" of the same name.
 
-随仓库的封装脚本 `scripts/ytdlp_subs.py` 提供搜索与字幕转文本：
+The wrapper script shipped with the repository, `scripts/ytdlp_subs.py`, provides search and subtitles-to-text:
 
 ```bash
 export YTDLP_BIN=<tools-dir>/ytdlp-venv/bin/yt-dlp
 python3 scripts/ytdlp_subs.py search "ai agent tutorial" --limit 5
-python3 scripts/ytdlp_subs.py subs <视频URL> --out transcript.txt
+python3 scripts/ytdlp_subs.py subs <video URL> --out transcript.txt
 ```
 
-验收：搜索能返回视频列表；对一条有字幕的公开视频，subs 能产出纯文本且词数合理。无字幕的视频脚本会明确报 NO_SUBTITLES 并以非零码退出——这是预期行为。
+Acceptance: search returns a video list; for a public video with subtitles, subs produces plain text with a reasonable word count. For a video without subtitles, the script explicitly reports NO_SUBTITLES and exits with a non-zero code — that is expected behavior.
 
-## 第 4 层 · 调试浏览器（基建）
+## Layer 4 · Debug browser (infrastructure)
 
-按 [references/debug-browser-setup.md](references/debug-browser-setup.md) 搭建：专用档案浏览器 + CDP 仅绑回环 + 加密隧道转发 + 计划任务/服务保活。逐项完成该文件末尾的验收清单。登录目标站点由人手动完成，Agent 不经手凭据。
+Build it following [references/debug-browser-setup.md](references/debug-browser-setup.md): dedicated-profile browser + CDP bound to loopback only + encrypted tunnel forwarding + scheduled-task/service keepalive. Complete the acceptance checklist at the end of that file item by item. Logging in to target sites is done manually by a person; the agent never handles credentials.
 
-验收标准是「能只读打开已登录站点的页面并截图汇总」。做不到这一层时，如实标注第 4 层未部署，检索时遇到登录墙按纪律报告，不要假装已覆盖。
+The acceptance standard is "can read-only open a page on a logged-in site and screenshot it for summary." If this layer cannot be done, honestly mark layer 4 as not deployed, and when retrieval hits a login wall, report it per the disciplines — do not pretend it is covered.
 
-## 部署完成后的自检表
+## Post-deployment self-check table
 
-| 层 | 验收动作 | 通过标准 |
+| Layer | Acceptance action | Pass standard |
 |---|---|---|
-| 1 | 学术脚本搜一个关键词 | 返回带 DOI 的结果（或如实报告单源 429） |
-| 1 | last30days 查一个话题 | 返回社区结果或明确报告未启用的源 |
-| 2 | Fetcher 抓一个公开页 | 取到正文文本 |
-| 3 | yt-dlp 搜 + 拉一条视频字幕 | 列表正常；字幕转出纯文本 |
-| 4 | CDP 打开已登录页面并截图 | 页面可达、登录态可见、截图成功 |
+| 1 | Academic script searches one keyword | Returns results with DOIs (or honestly reports a single-source 429) |
+| 1 | last30days checks one topic | Returns community results or clearly reports sources not enabled |
+| 2 | Fetcher fetches one public page | Gets the body text |
+| 3 | yt-dlp searches + pulls one video's subtitles | List is normal; subtitles convert to plain text |
+| 4 | CDP opens a logged-in page and screenshots it | Page reachable, logged-in state visible, screenshot succeeds |
 
-全部通过后，把本 skill 设为该环境的默认检索方式（若环境支持 skill 偏好设置）。各层后续失效时，先跑对应层的验收动作定位，再修复或如实降级报告。
+Once everything passes, set this skill as the environment's default retrieval method (if the environment supports skill preference settings). When a layer later fails, first run that layer's acceptance action to localize the problem, then fix it or honestly report the degradation.

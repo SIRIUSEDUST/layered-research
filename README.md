@@ -1,68 +1,70 @@
-# 分层检索（Layered Research）
+# Layered Research
 
-一个调度型 Agent Skill：本身不实现搜索引擎，负责在既有检索工具之间**选路与立纪律**，为 AI Agent 提供一套默认的资料检索路线。
+> English edition · [中文版](README.zh-CN.md)
 
-解决的问题很具体：Agent 手里通常不缺工具，缺的是**秩序**——什么问题先走哪条路、拿到二手转述要不要回原文核、一条路被堵死时换哪条、什么时候该停下来如实说「没查到」。本 skill 把这套秩序写成可执行的四层路线 + 五条核查纪律。
+An orchestration-type Agent Skill: it does not implement a search engine itself; it is responsible for **route selection and discipline** among existing retrieval tools, providing AI agents with a default route for research.
 
-## 四层路线
+The problem it solves is concrete: agents usually do not lack tools — they lack **order**. Which route should a given question take first? When you get a second-hand account, do you go back to the original source to verify it? When one route is blocked, which one do you switch to? And when should you stop and honestly say "not found"? This skill writes that order down as an executable four-layer route plus five verification disciplines.
 
-| 层 | 干什么 | 工具 |
+## The four-layer route
+
+| Layer | What it does | Tools |
 |---|---|---|
-| 1 铺面 | 广撒网找线索、定方向 | 网页搜索（含垂直道）、学术检索专线（Semantic Scholar + Crossref）、last30days |
-| 2 核源 | 抓正文、回原文核对 | Scrapling、云端浏览器 |
-| 3 平台内容 | 视频全文、平台站内内容 | yt-dlp（YouTube 搜索 + 字幕全文）、平台官方连接器 |
-| 4 实地 | 登录墙 / 站内搜索 / JS 渲染 / 反爬时实地搜 | 远程调试浏览器（已登录站点的只读检索） |
+| 1 Breadth | Cast a wide net for leads and set direction | Web search (including verticals), academic search lane (Semantic Scholar + Crossref), last30days |
+| 2 Source verification | Fetch full text and verify against the original | Scrapling, cloud browser |
+| 3 Platform content | Full video text, in-platform content | yt-dlp (YouTube search + full subtitles), official platform connectors |
+| 4 On-site | When login walls / in-site search / JS rendering / anti-scraping get in the way, search on site | Remote debug browser (read-only retrieval on logged-in sites) |
 
-层与层之间是**升级关系**：低层解决不了，自动升到高层，而不是在一层里反复重试或直接放弃。
+The layers form an **escalation relationship**: if a lower layer cannot solve the problem, automatically escalate to a higher one, instead of retrying repeatedly within one layer or giving up outright.
 
-## 这样分层的好处
+## Why layer it this way
 
-**1. 不把鸡蛋放在一个篮子里。** 单一搜索工具的索引会过期、单一站点会反爬、单一 API 会限流。分层之后，任何一条路失效都有下一层接住：搜索拿不到正文 → 抓取层上；抓取被反爬挡住 → 调试浏览器实地打开；论文数据库限流 → 换另一个源继续，而不是整个任务停摆。
+**1. Don't put all your eggs in one basket.** A single search tool's index goes stale, a single site deploys anti-scraping, a single API rate-limits. With layering, whenever one route fails, the next layer catches it: search can't get the full text → the fetching layer steps in; fetching is blocked by anti-scraping → open it on site with the debug browser; a paper database rate-limits → switch to another source and keep going, instead of the whole task stalling.
 
-**2. 便宜的路先走，贵的路后走。** 搜索和学术接口几乎零成本，先用它们把方向定准；浏览器实地操作最慢、最重，只在前面几层确实够不着时才升级。结果是大多数问题在前两层就解决，算力和时间花在真正难的问题上。
+**2. Cheap routes first, expensive routes later.** Search and academic APIs cost almost nothing, so use them first to pin down the direction; operating a browser on site is the slowest and heaviest option, and you only escalate to it when the earlier layers genuinely cannot reach. The result is that most questions are resolved in the first two layers, and compute and time are spent on the truly hard ones.
 
-**3. 结论带出处，而不是带语气。** 第二层「核源」的存在，就是为了把第一层的线索和最终结论分开：搜索摘要、二手文章、社区说法只算线索，关键事实（数字、日期、政策、原文表述）必须回到原始出处核对后才写进结论。这直接压制了 Agent 最常见的毛病——把转述当事实、把印象当证据。
+**3. Conclusions come with sources, not with tone.** The second layer, "source verification," exists to separate the first layer's leads from the final conclusions: search snippets, second-hand articles, and community claims count only as leads; key facts (numbers, dates, policies, original wording) must be verified against the primary source before they are written into a conclusion. This directly suppresses the agent's most common failure — treating retellings as facts and impressions as evidence.
 
-**4. 视频内容从「看不见」变成「可全文检索」。** 很多一手讲解只存在于视频里（教程、访谈、发布会）。第三层用 yt-dlp 把字幕全文拉成文本，Agent 就能真正「读完」一条长视频：做笔记、提观点、核对讲者说法、按时间戳定位，而不是只看标题和简介猜内容。
+**4. Video content goes from "invisible" to "fully searchable."** Much first-hand explanation exists only in video (tutorials, interviews, launch events). The third layer uses yt-dlp to pull the full subtitles as text, so the agent can genuinely "read through" a long video: take notes, extract viewpoints, check what the speaker claimed, and locate by timestamp, instead of guessing from the title and description.
 
-**5. 失败是可报告的，不是沉默的。** 每一层都有明确的失败形态（限流、登录墙、代理不通、无字幕），纪律要求如实报告卡在哪一层、已经验证到什么程度。「没查到」和「不存在」被严格区分——这让检索结果可以被信任，也让人知道下一步该补什么。
+**5. Failure is reportable, not silent.** Every layer has a clear failure shape (rate limit, login wall, proxy failure, no subtitles), and the discipline requires honestly reporting which layer you are stuck at and how far verification got. "Not found" and "does not exist" are strictly distinguished — this makes retrieval results trustworthy, and tells people what to fill in next.
 
-**6. 组件可替换，路线不推倒。** 每层都是独立工具：学术源可以换、抓取工具可以换、视频工具可以换，换掉任何一个组件，四层结构和纪律都不变。同样，不依赖「一键安装器」式的黑盒工具链——装什么、跑什么，逐个可审查。
+**6. Components are replaceable; the route is not torn down.** Every layer is an independent tool: the academic source can be swapped, the fetching tool can be swapped, the video tool can be swapped; replace any one component and the four-layer structure and the disciplines stay unchanged. Likewise, there is no dependence on a black-box "one-click installer" toolchain — what gets installed and what runs can be reviewed piece by piece.
 
-**7. 边界写在路线里，而不是靠临场自觉。** 只读检索可以直接执行；登录环节不自动化处理（凭据不经手自动化流程）；消耗额度的生成、远程机器上执行代码默认不自动触发。安全边界是路线的组成部分，不是事后补丁。
+**7. Boundaries are written into the route, not left to in-the-moment self-restraint.** Read-only retrieval can be executed directly; the login step is not handled by automation (credentials never pass through an automated flow); quota-consuming generation and code execution on a remote machine do not trigger automatically by default. Safety boundaries are part of the route, not an after-the-fact patch.
 
-## 一个典型流程
+## A typical flow
 
-以「核实某个心理学效应的真实效应量」为例：
+Take "verify the true effect size of some psychological effect" as an example:
 
-1. **铺面**：学术检索按关键词找到候选论文与 DOI；普通搜索补充背景与争议点
-2. **核源**：打开论文原文（或出版方页面），回原始表格核对效应量、置信区间与样本量——二手文章里流传的数字经常是错的，这一步专门抓这个
-3. **平台内容**（可选）：若有研究者本人的讲解视频，拉字幕全文对照论文口径
-4. **实地**（可选）：原文在登录墙后时，用带登录态的调试浏览器打开机构订阅页面取全文
+1. **Breadth**: academic search by keyword finds candidate papers and DOIs; ordinary search fills in background and points of controversy
+2. **Source verification**: open the paper itself (or the publisher's page) and check the effect size, confidence interval, and sample size against the original tables — numbers circulating in second-hand articles are often wrong, and this step exists specifically to catch that
+3. **Platform content** (optional): if the researcher has given a talk on video, pull the full subtitles and compare against the paper's framing
+4. **On-site** (optional): when the original is behind a login wall, use the debug browser with its logged-in session to open the institutional subscription page and get the full text
 
-最终产出会标明：每个数字出自哪篇论文哪张表、哪些说法只有二手来源、哪些没核到。
+The final output states clearly: which paper and which table each number came from, which claims have only second-hand sources, and which could not be verified.
 
-## 纪律（摘要）
+## Disciplines (summary)
 
-- 来源分级：原始出处 ＞ 权威媒体原始报道 ＞ 二手转述；自媒体与聚合站只作线索
-- 数字回原文核对；核不到标「未核实」，不用二手数字充数
-- 失败如实报告卡在哪一层；空结果不等于不存在
-- 易变事实（价格、版本、政策）注明核查日期
-- 社区讨论类来源与学术/官方证据分开存放，不混引
+- Source grading: primary source > authoritative media's original reporting > second-hand retelling; self-media and aggregator sites count only as leads
+- Numbers are verified against the original; if they cannot be verified, mark them "unverified" — never pad with second-hand numbers
+- Report failure honestly, naming the layer where it got stuck; an empty result does not mean the thing does not exist
+- For volatile facts (prices, versions, policies), note the date of verification
+- Community-discussion sources are kept separate from academic/official evidence and never cited mixed together
 
-完整路线、命令与各通道的已知限制见 [SKILL.md](./SKILL.md)。
+For the full route, commands, and each channel's known limitations, see [SKILL.md](./SKILL.md).
 
-## 仓库内容与部署
+## Repository contents and deployment
 
-本仓库按「下载即可部署」组织，Agent 按 [INSTALL.md](./INSTALL.md) 逐层部署、逐层验收后，即可获得与本路线描述一致的检索能力：
+This repository is organized as "download and deploy": after an agent deploys it layer by layer and accepts each layer following [INSTALL.md](./INSTALL.md), it gains retrieval capability matching what this route describes:
 
-| 文件 | 作用 |
+| File | Role |
 |---|---|
-| `SKILL.md` | 路线本体：四层选路规则与核查纪律 |
-| `INSTALL.md` | 给部署 Agent 的安装与验收说明 |
-| `scripts/academic_search.py` | 第 1 层学术检索脚本（Semantic Scholar + Crossref，零依赖，开箱即用） |
-| `scripts/ytdlp_subs.py` | 第 3 层封装：YouTube 搜索 + 字幕转纯文本 |
-| `references/scrapling-notes.md` | 第 2 层 Scrapling 操作要点与参数坑 |
-| `references/debug-browser-setup.md` | 第 4 层基建搭建指南（专用档案浏览器 + CDP + 隧道 + 保活） |
+| `SKILL.md` | The route itself: four-layer route-selection rules and verification disciplines |
+| `INSTALL.md` | Installation and acceptance instructions for the deploying agent |
+| `scripts/academic_search.py` | Layer 1 academic search script (Semantic Scholar + Crossref, zero dependencies, works out of the box) |
+| `scripts/ytdlp_subs.py` | Layer 3 wrapper: YouTube search + subtitles to plain text |
+| `references/scrapling-notes.md` | Layer 2 Scrapling operating notes and parameter pitfalls |
+| `references/debug-browser-setup.md` | Layer 4 infrastructure setup guide (dedicated-profile browser + CDP + tunnel + keepalive) |
 
-需要外部安装的组件只有三个，均为公开工具：Scrapling（pip）、yt-dlp（pip，务必用 PyPI 官方版本）、last30days（其上游仓库）。第 4 层是需要按指南搭一次的基建，其中目标站点的登录由使用者本人完成——这是设计边界，不是缺失：任何人的账号登录态都不可能、也不应该打包进一个可下载的仓库。
+Only three components need external installation, all of them public tools: Scrapling (pip), yt-dlp (pip — be sure to use the official PyPI version), and last30days (its upstream repository). Layer 4 is infrastructure you build once following the guide, and logging in to the target sites is done by the user in person — that is a design boundary, not a gap: nobody's account session can or should be packaged into a downloadable repository.

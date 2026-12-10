@@ -1,44 +1,44 @@
-# 第 4 层基建：带登录态的调试浏览器
+# Layer 4 infrastructure: a debug browser with logged-in sessions
 
-第 4 层解决前三层够不着的页面：需要登录、站内搜索、JS 重渲染、被反爬挡住的站点。它的形态是**一台机器上常驻一个专用档案的浏览器，Agent 经 CDP（Chrome DevTools Protocol）远程操控**。这不是可下载的文件，而是需要按本说明搭一次的基建。
+Layer 4 solves the pages the first three layers cannot reach: sites that need login, in-site search, heavy JS rendering, or that block scrapers. Its form is **a dedicated-profile browser kept resident on one machine, operated remotely by the agent over CDP (Chrome DevTools Protocol)**. This is not a downloadable file; it is infrastructure you build once following these instructions.
 
-## 原理
+## How it works
 
-1. 浏览器使用**独立专用档案**（profile），与日常浏览器完全分开，互不影响。
-2. 浏览器以远程调试模式启动，CDP 端口**只绑定 127.0.0.1**，不直接暴露在网络上。
-3. Agent 机器与浏览器机器之间用加密隧道（SSH 端口转发或组网工具）把 CDP 端口转发过来，Agent 通过 `connect_over_cdp` 操控页面（打开、搜索、点击、截图）。
-4. 需要登录的站点，由**人在浏览器前手动登录一次**；登录态保存在专用档案的 Cookie 里，浏览器关闭重开不丢失。Agent 不经手任何账号密码。
+1. The browser uses an **independent dedicated profile**, completely separate from the daily-use browser; neither affects the other.
+2. The browser starts in remote-debugging mode, with the CDP port **bound only to 127.0.0.1**, never exposed directly on the network.
+3. Between the agent machine and the browser machine, an encrypted tunnel (SSH port forwarding or a mesh-networking tool) forwards the CDP port, and the agent operates pages through `connect_over_cdp` (open, search, click, screenshot).
+4. Sites that need login are **logged in manually by a person at the browser, once**; the session is stored in the dedicated profile's cookies and survives browser restarts. The agent never handles any account password.
 
-## 搭建要点（以 Chromium 系浏览器为例）
+## Setup notes (using a Chromium-family browser as the example)
 
-**启动参数**
+**Launch parameters**
 
 ```text
 --remote-debugging-port=9223
 --remote-debugging-address=127.0.0.1
---user-data-dir=<专用档案目录>
+--user-data-dir=<dedicated profile directory>
 ```
 
-**常驻保活（关键坑）**：不要从 SSH 会话里直接启动浏览器——在 Windows 上，SSH 会话结束会连带杀掉该会话启动的浏览器进程（Job 对象机制）。正确做法是用**计划任务**（登录时触发、交互会话）或等价的常驻机制拉起浏览器，使其脱离任何临时会话存活。Linux/macOS 可用 systemd 用户服务 / launchd 等价实现。
+**Resident keepalive (the key pitfall)**: do not launch the browser directly from an SSH session — on Windows, when the SSH session ends it takes down the browser processes that session started with it (the Job object mechanism). The correct approach is to launch the browser with a **scheduled task** (triggered at logon, in the interactive session) or an equivalent resident mechanism, so it lives independently of any temporary session. On Linux/macOS, a systemd user service / launchd equivalent works.
 
-**隧道转发**
+**Tunnel forwarding**
 
 ```bash
 ssh -L 9223:127.0.0.1:9223 <user>@<browser-host>
 ```
 
-隧道只在需要操控时开启，关掉隧道不影响浏览器本体与其中已打开的标签页。
+Open the tunnel only when you need to operate; closing the tunnel does not affect the browser itself or the tabs already open in it.
 
-**验收清单**
+**Acceptance checklist**
 
-1. 独立连接下 CDP 可达：`curl http://127.0.0.1:9223/json/version` 返回浏览器版本。
-2. 用 Playwright `connect_over_cdp("http://127.0.0.1:9223")` 打开一个公开站点，完成一次搜索框输入并截图。
-3. 关闭隧道后，浏览器与标签页仍在；重新开隧道可继续操控。
-4. 目标站点由人手动登录后，Agent 只读打开页面验证登录态可见。
+1. CDP is reachable over an independent connection: `curl http://127.0.0.1:9223/json/version` returns the browser version.
+2. With Playwright `connect_over_cdp("http://127.0.0.1:9223")`, open a public site, type into a search box once, and take a screenshot.
+3. After closing the tunnel, the browser and its tabs are still there; reopening the tunnel lets you keep operating.
+4. After a person manually logs in to a target site, the agent read-only opens the page and verifies the logged-in state is visible.
 
-## 使用纪律
+## Operating disciplines
 
-- 只读查看（搜索、打开、截图、汇总）可直接执行。
-- 点赞、评论、关注、发布、下单等**写操作**，以及任何消耗额度/积分的生成，必须先经账号主人确认。
-- 在远程机器上执行代码的 Agent 类工具风险更高，运行前单独确认。
-- 登录动作永远由人完成；Agent 在登录期间断开连接、不接触凭据。
+- Read-only viewing (searching, opening, screenshotting, summarizing) can be executed directly.
+- **Write operations** such as liking, commenting, following, publishing, and ordering, as well as any quota/credit-consuming generation, must be confirmed by the account owner first.
+- Agent-type tools that execute code on the remote machine carry higher risk; confirm separately before running them.
+- The login action is always performed by a person; during login the agent disconnects and does not touch credentials.

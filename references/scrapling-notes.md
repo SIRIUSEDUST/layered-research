@@ -1,32 +1,32 @@
-# Scrapling 使用要点（第 2 层 · 核源）
+# Scrapling operating notes (Layer 2 · Source verification)
 
-Scrapling 是第 2 层的抓取组件（上游项目：https://github.com/D4Vinci/Scrapling ）。以下要点来自实际使用经验（基于 0.5.3），部署时以当前官方版本文档为准。
+Scrapling is the fetching component of layer 2 (upstream project: https://github.com/D4Vinci/Scrapling ). The notes below come from hands-on use (based on 0.5.3); at deployment time, the current official version's documentation governs.
 
-## 安装
+## Installation
 
 ```bash
 python3 -m venv <venv-dir>
 <venv-dir>/bin/pip install scrapling
-# 需要浏览器引擎时再装（体积较大，按需）：
+# Install the browser engine only when needed (it is large; on demand):
 <venv-dir>/bin/scrapling install
 ```
 
-调用一律用 venv 里的 Python，不污染系统环境。
+Always call it with the venv's Python; do not pollute the system environment.
 
-## Fetcher 选型
+## Fetcher selection
 
-- **Fetcher（HTTP 抓取）**：普通页面正文抓取的首选，快、轻。本层大多数任务用它。
-- **StealthyFetcher（浏览器渲染）**：需要 JS 渲染或页面有较强反爬时用。注意：0.5.3 **没有** DynamicFetcher，JS 渲染与隐身抓取都走 StealthyFetcher，不要按旧教程找 DynamicFetcher。
-- 本地无头浏览器经某些代理出口抓外网可能不通（隧道连接失败/空响应）——遇到这种情况不要反复重试，改走 Fetcher、云端浏览器或第 4 层调试浏览器。
+- **Fetcher (HTTP fetching)**: the first choice for ordinary page body fetching — fast and light. Most tasks in this layer use it.
+- **StealthyFetcher (browser rendering)**: use when JS rendering is needed or the page has strong anti-scraping. Note: 0.5.3 has **no** DynamicFetcher; both JS rendering and stealth fetching go through StealthyFetcher — do not follow old tutorials looking for DynamicFetcher.
+- A local headless browser fetching the external web through some proxy exits may not connect (tunnel connection failure / empty response) — when that happens, do not retry repeatedly; switch to Fetcher, the cloud browser, or the layer 4 debug browser.
 
-## 参数坑
+## Parameter pitfalls
 
-- **timeout 单位不一致**：Fetcher 的 timeout 单位是**秒**，浏览器侧（StealthyFetcher）的 timeout 单位是**毫秒**。混用会得到快 1000 倍或慢 1000 倍的超时行为。
-- 等 JS 注入内容时用 `wait_selector` 等目标元素出现；`network_idle` / `load_dom` 不保证等到定时器注入的内容。
-- 自适应选择器（adaptive/relocate）：页面结构变化导致普通选择器返回 0 元素时，可用 adaptive 模式按已保存的元素特征重新定位，适合长期维护的抓取点。
-- `Response.markdown()` 需要额外安装 markdownify，未装时用 html/text 提取即可，不要假设它存在。
+- **Inconsistent timeout units**: Fetcher's timeout is in **seconds**, while the browser side's (StealthyFetcher's) timeout is in **milliseconds**. Mixing them up gives timeout behavior 1000× too fast or 1000× too slow.
+- When waiting for JS-injected content, use `wait_selector` to wait for the target element to appear; `network_idle` / `load_dom` do not guarantee waiting for timer-injected content.
+- Adaptive selectors (adaptive/relocate): when page-structure changes make an ordinary selector return 0 elements, adaptive mode can relocate by the saved element features — suited to fetch points maintained over the long term.
+- `Response.markdown()` requires additionally installing markdownify; when it is not installed, html/text extraction is fine — do not assume it exists.
 
-## 纪律
+## Disciplines
 
-- 只用于普通公开页面的抓取与研究，不用于强行突破站点的访问限制；被明确拒绝（登录墙、付费墙、机器人协议硬拦）时停手，升级到第 4 层或如实报告。
-- 抓不到正文 ≠ 页面不存在：报告实际错误形态（超时、403、空响应、选择器未命中），不编造页面内容。
+- Use it only for fetching and researching ordinary public pages, not for forcibly breaking through a site's access restrictions; when clearly refused (login wall, paywall, hard robot-protocol block), stop, escalate to layer 4, or honestly report.
+- Failing to fetch the body ≠ the page does not exist: report the actual error shape (timeout, 403, empty response, selector miss); do not fabricate page content.

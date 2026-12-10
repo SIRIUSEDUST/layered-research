@@ -1,61 +1,61 @@
 ---
 name: layered_research
-description: 分层检索 · 一套默认的资料检索路线：普通搜索＋学术检索＋社区近况铺面，抓取工具与浏览器抓正文核来源，yt-dlp 拉视频字幕全文，前几层够不着时升级到带登录态的调试浏览器实地搜。触发词：「查一下」「检索」「搜论文」「找视频」「核实出处」「做调研」。只读检索直接执行；登录环节不自动化处理；消耗额度的生成与远程代码执行不自动触发。
+description: Layered Research · a default route for research: ordinary search + academic search + recent community discussion for breadth, fetching tools and the browser to get full text and verify sources, yt-dlp to pull full video subtitles, and escalation to a logged-in debug browser for on-site searching when the earlier layers cannot reach. Trigger phrases: "look it up", "research", "search papers", "find videos", "verify the source", "do research" (「查一下」「检索」「搜论文」「找视频」「核实出处」「做调研」). Read-only retrieval is executed directly; the login step is not handled by automation; quota-consuming generation and remote code execution do not trigger automatically.
 ---
 
-# 分层检索（Layered Research）
+# Layered Research
 
-一套调度型检索路线：本身不实现搜索引擎，负责在既有工具之间**选路与立纪律**。检索任务默认按本路线分层执行，组件细节由各组件自己的文档负责，本文件只管选路与纪律。未部署时先按 [INSTALL.md](./INSTALL.md) 部署并逐层验收；仓库内路径均以仓库根目录为基准。
+An orchestration-type retrieval route: it does not implement a search engine itself; it is responsible for **route selection and discipline** among existing tools. Retrieval tasks run through this route by layer by default; component details are the responsibility of each component's own documentation, and this file governs only route selection and discipline. If it is not yet deployed, first deploy it following [INSTALL.md](./INSTALL.md) and accept each layer; all paths in the repository are relative to the repository root.
 
-## 路线总览
+## Route overview
 
-| 层 | 干什么 | 工具 |
+| Layer | What it does | Tools |
 |---|---|---|
-| 1 铺面 | 广撒网找线索、定方向 | 网页搜索（含新闻/体育/天气/金融/时间垂直道）、学术检索脚本、last30days |
-| 2 核源 | 抓正文、回原文核对 | Scrapling Fetcher、云端浏览器 |
-| 3 平台内容 | 视频全文、平台站内内容 | **yt-dlp**（YouTube 已实测；B 站使用前先小测）、平台官方连接器 |
-| 4 实地 | 前三层够不着：要登录、站内搜索、JS 渲染、被反爬挡 | 带登录态的远程调试浏览器（CDP） |
+| 1 Breadth | Cast a wide net for leads and set direction | Web search (including news/sports/weather/finance/datetime verticals), academic search script, last30days |
+| 2 Source verification | Fetch full text and verify against the original | Scrapling Fetcher, cloud browser |
+| 3 Platform content | Full video text, in-platform content | **yt-dlp** (YouTube verified in practice; test Bilibili at small scale before use), official platform connectors |
+| 4 On-site | The first three layers cannot reach: login required, in-site search, JS rendering, blocked by anti-scraping | Remote debug browser with a logged-in session (CDP) |
 
-升级规则：第 1–3 层解决不了（登录墙、站内搜索、JS 渲染、反爬）→ 自动升级到第 4 层。只读检索直接执行；**登录环节不自动化处理**（凭据不经手自动化流程）；消耗额度的生成、远程代码执行，默认不自动触发。
+Escalation rule: if layers 1–3 cannot solve it (login wall, in-site search, JS rendering, anti-scraping) → automatically escalate to layer 4. Read-only retrieval is executed directly; **the login step is not handled by automation** (credentials never pass through an automated flow); quota-consuming generation and remote code execution do not trigger automatically by default.
 
-## 第 1 层 · 铺面
+## Layer 1 · Breadth
 
-- **网页搜索**：问题/话题式查询；新闻、体育、天气、金融、时间类问题带对应垂直道。搜索结果来自索引、可能过期——价格、库存、排期、账号状态等实时事实不许只凭搜索下结论，转第 2/4 层核实。
-- **学术检索**（Semantic Scholar + Crossref 双源脚本，免钥匙，脚本随仓库提供于 `scripts/academic_search.py`，零第三方依赖）：查论文、核 DOI、找效应量原文时用，支持关键词搜索与 DOI 反查两种模式。
-  - 纪律：任一源返回 429 立即停该源、不硬重试；无钥匙共享额度下 Semantic Scholar 可能长期 429，此时以 Crossref 结果为准并如实标注覆盖范围；摘要缺失就写缺失，不编造。
-- **last30days**：查近 30 天社区讨论、口碑与实测反馈。无钥匙模式下实际可达的社区源有限（典型为 Reddit + Hacker News），其余源未配钥匙前不算可用；社区说法一律标「用户自述」，与论文/官方证据分开存放。
+- **Web search**: question/topic-style queries; news, sports, weather, finance, and datetime questions carry the corresponding vertical. Search results come from an index and may be stale — real-time facts such as prices, stock, schedules, and account status must not be concluded from search alone; move to layer 2/4 to verify.
+- **Academic search** (a dual-source Semantic Scholar + Crossref script, no API key needed, shipped with the repository at `scripts/academic_search.py`, zero third-party dependencies): use it to find papers, verify DOIs, and locate the original source of an effect size; it supports both keyword search and DOI lookup modes.
+  - Discipline: the moment any source returns 429, stop that source and do not retry hard; under the keyless shared quota, Semantic Scholar may return 429 for long stretches, in which case Crossref results stand and the coverage is honestly labeled; if an abstract is missing, say it is missing — do not fabricate.
+- **last30days**: check the last 30 days of community discussion, reputation, and hands-on feedback. In keyless mode the actually reachable community sources are limited (typically Reddit + Hacker News); sources without configured keys do not count as available until then; community claims are always labeled "user self-report" and kept separate from paper/official evidence.
 
-## 第 2 层 · 核源
+## Layer 2 · Source verification
 
-- **Scrapling**（独立 venv 部署）：普通页面抓取用 Fetcher（HTTP）；本地无头浏览器经代理抓外网在部分环境下不通，需 JS 渲染时优先云端浏览器或第 4 层调试浏览器。注意版本差异（如 0.5.3 无 DynamicFetcher）与参数单位差异（浏览器侧 timeout 为毫秒、Fetcher 为秒），操作要点见 [references/scrapling-notes.md](./references/scrapling-notes.md)。
-- **云端浏览器**：读已确知 URL 的正文用文本抓取；需要交互（站内点按、翻页）时开浏览器任务。取不到正文不等于页面不存在，如实报告未核到。
+- **Scrapling** (deployed in its own venv): use Fetcher (HTTP) for ordinary page fetching; a local headless browser fetching the external web through a proxy does not work in some environments, so when JS rendering is needed, prefer the cloud browser or the layer 4 debug browser. Mind version differences (e.g. 0.5.3 has no DynamicFetcher) and parameter-unit differences (browser-side timeout is in milliseconds, Fetcher's is in seconds); for operating notes see [references/scrapling-notes.md](./references/scrapling-notes.md).
+- **Cloud browser**: use text fetching to read the full text of a known URL; when interaction is needed (in-site clicking, pagination), open a browser task. Failing to get the full text does not mean the page does not exist; honestly report that it could not be verified.
 
-## 第 3 层 · 平台内容（yt-dlp 为主）
+## Layer 3 · Platform content (yt-dlp first)
 
-- **yt-dlp**（PyPI 官方版，独立 venv 部署；封装脚本随仓库提供于 `scripts/ytdlp_subs.py`）：
-  - 站内搜索：`python3 scripts/ytdlp_subs.py search "关键词" --limit 5`（或直接调 yt-dlp 的 `ytsearch` 前缀）
-  - 拉字幕全文：`python3 scripts/ytdlp_subs.py subs <视频URL> --out transcript.txt`（脚本内部完成下载与去时间戳/标签转纯文本；无字幕时明确报错，不假装读过）
-  - 已验证：YouTube 搜索与字幕全文拉取可用（一条 44 分钟教程视频的英文字幕全文约 9,748 词成功拉取并转文本）。其他平台（如 B 站）使用前先做小规模实测，实测通过前不宣称可用。
-  - 红线：不使用任何个人账号的 Cookie；需登录或年龄限制的视频不处理；视频无字幕时只报告简介与元信息，并如实说明「无字幕、无法取得全文」，不假装已看过内容。
-  - 典型用法：先搜索发现有哪些讲解者讲过某话题 → 拉字幕全文 → 按笔记标准整理；也可为 last30days 的视频源提供底层抓取能力（需实测确认后再启用）。
-- **平台官方连接器优先于爬取**：有官方接口/CLI 的平台走官方通道；不在覆盖内的平台话题讨论用社交搜索兜底。
+- **yt-dlp** (official PyPI release, deployed in its own venv; the wrapper script ships with the repository at `scripts/ytdlp_subs.py`):
+  - In-site search: `python3 scripts/ytdlp_subs.py search "keyword" --limit 5` (or call yt-dlp's `ytsearch` prefix directly)
+  - Pull full subtitles: `python3 scripts/ytdlp_subs.py subs <video URL> --out transcript.txt` (the script handles downloading and stripping timestamps/tags to plain text internally; when there are no subtitles it errors explicitly and does not pretend to have read anything)
+  - Verified: YouTube search and full-subtitle pulling work (the English subtitles of a 44-minute tutorial video, about 9,748 words, were successfully pulled and converted to text). For other platforms (e.g. Bilibili), run a small-scale test before use, and do not claim availability before the test passes.
+  - Red lines: never use any personal account's cookies; videos requiring login or age verification are not handled; when a video has no subtitles, report only the description and metadata and state plainly "no subtitles, full text unavailable" — do not pretend to have watched the content.
+  - Typical use: search first to discover who has talked about a topic → pull the full subtitles → organize to note-taking standards; it can also provide the underlying fetching capability for last30days' video sources (enable only after confirming by test).
+- **Official platform connectors take priority over scraping**: platforms with an official API/CLI go through the official channel; topic discussion on platforms outside coverage falls back to social search.
 
-## 第 4 层 · 调试浏览器实地搜
+## Layer 4 · On-site searching with the debug browser
 
-- 形态：一台远程机器上常驻的调试浏览器（独立专用档案、CDP 仅绑定本机回环地址），经加密隧道转发 CDP 端口后远程操控；专用档案中保存的登录态在浏览器关闭后不丢失，进程不在时用系统计划任务重新拉起。搭建方法与验收清单见 [references/debug-browser-setup.md](./references/debug-browser-setup.md)。
-- 用法：已登录站点可直接实地搜索、打开页面、截图取证；登录动作本身不由自动化完成；截图与结论回收到对话中汇总。
-- 纪律：只读查看直接执行；消耗额度的生成（如付费积分出图/出视频）、在远程机器上执行代码，默认不自动触发。
-- 日常使用的浏览器若未接入远程控制，不算在本路线内。
+- Form: a debug browser resident on a remote machine (independent dedicated profile, CDP bound only to the local loopback address), operated remotely after forwarding the CDP port through an encrypted tunnel; the logged-in sessions saved in the dedicated profile survive browser restarts, and when the process is not running it is relaunched via a system scheduled task. For the setup method and acceptance checklist see [references/debug-browser-setup.md](./references/debug-browser-setup.md).
+- Use: on logged-in sites you can search on site, open pages, and take screenshots as evidence directly; the login action itself is not performed by automation; screenshots and conclusions are brought back into the conversation for summary.
+- Discipline: read-only viewing is executed directly; quota-consuming generation (e.g. paid-credit image/video generation) and executing code on the remote machine do not trigger automatically by default.
+- A daily-use browser that is not connected to remote control does not count as part of this route.
 
-## 核查纪律（全层通用）
+## Verification disciplines (all layers)
 
-1. **来源分级**：原始出处（论文原文、法院/官方文件、机构报告、当事人原话）＞权威媒体原始报道＞二手转述。自媒体、问答站、公众号、百科类站点不作事实来源，只作线索（特定课题有更严口径时从严）。
-2. **数字回原文**：效应量、价格、日期、统计值，引用前回原始表格/页面核对；核不到就标「未核实」，不用二手数字充数。
-3. **失败如实报**：429、登录墙、代理不通、无字幕——说清卡在哪一层、已验证到什么程度；空结果不等于不存在。
-4. **时效标注**：易变事实（价格、版本、政策、账号状态）注明核查日期；搜索结果自带的日期与事件日期分开表述。
-5. **组件可替换、路线不变**：每个组件都应可独立验证、独立替换；不依赖「一键安装器」式的黑盒工具链——装什么、跑什么，必须逐个可审查。
+1. **Source grading**: primary sources (the paper itself, court/official documents, institutional reports, the person's own words) > authoritative media's original reporting > second-hand retelling. Self-media, Q&A sites, WeChat public accounts, and encyclopedia-type sites are not factual sources, only leads (when a specific topic has a stricter standard, the stricter one applies).
+2. **Numbers go back to the original**: effect sizes, prices, dates, and statistics are checked against the original table/page before citation; if they cannot be verified, mark them "unverified" — never pad with second-hand numbers.
+3. **Report failure honestly**: 429, login wall, proxy failure, no subtitles — say clearly which layer it is stuck at and how far verification got; an empty result does not mean the thing does not exist.
+4. **Timeliness labeling**: volatile facts (prices, versions, policies, account status) carry the date of verification; dates attached to search results and event dates are stated separately.
+5. **Components replaceable, route unchanged**: every component should be independently verifiable and independently replaceable; no dependence on a black-box "one-click installer" toolchain — what gets installed and what runs must be reviewable piece by piece.
 
-## 与其他 skill 的关系
+## Relationship to other skills
 
-- 学术检索、Scrapling、last30days 是本路线的组件，各自文档管细节，本 skill 管调度。
-- 其他课题型 skill 若声明采用本路线，其自带的来源禁区与证据分级在该课题内优先。
+- Academic search, Scrapling, and last30days are components of this route; their own documentation governs the details, and this skill governs orchestration.
+- If another topic-specific skill declares that it uses this route, its own source exclusions and evidence grading take priority within that topic.
